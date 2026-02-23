@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Crack the Egg</title>
+
+  <style>
+    /* =========================
+       Poster-ish palette (tweak later)
+       ========================= */
+    :root{
+      --paper:#f4f1ea;
+      --paper2:#efe7dc;
+      --sky:#cfd8eb;
+      --blue:#365aa8;
+      --ink:#2a2a2a;
+      --brown:#9a7f73;
+      --sand:#d9c8a7;
+      --shadow:rgba(0,0,0,.12);
+      --shadow2:rgba(0,0,0,.18);
+      --radius:18px;
+    }
+
+    /* Pixel-ish type fallback (no downloads) */
+    body{
+      margin:0;
+      color:var(--ink);
+      background:
+        radial-gradient(1200px 900px at 25% 10%, rgba(54,90,168,.10), transparent 60%),
+        radial-gradient(1000px 700px at 75% 35%, rgba(154,127,115,.10), transparent 55%),
+        linear-gradient(180deg, var(--paper) 0%, var(--paper2) 45%, var(--sky) 120%);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono","Courier New", monospace;
+      overflow-x:hidden;
+    }
+
+    .wrap{
+      min-height:100svh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:28px 14px 60px;
+    }
+
+    .cardShell{
+      width:min(520px, 92vw);
+      position:relative;
+      border-radius:24px;
+      padding:22px 18px 26px;
+      background: rgba(255,255,255,.35);
+      backdrop-filter: blur(6px);
+      box-shadow: 0 18px 55px var(--shadow);
+      border: 1px solid rgba(54,90,168,.18);
+      overflow:hidden;
+    }
+
+    /* subtle paper speckles */
+    .cardShell:before{
+      content:"";
+      position:absolute; inset:0;
+      background:
+        radial-gradient(circle at 12% 22%, rgba(54,90,168,.15) 0 1px, transparent 2px),
+        radial-gradient(circle at 82% 30%, rgba(154,127,115,.18) 0 1px, transparent 2px),
+        radial-gradient(circle at 35% 70%, rgba(54,90,168,.13) 0 1px, transparent 2px),
+        radial-gradient(circle at 68% 78%, rgba(154,127,115,.14) 0 1px, transparent 2px);
+      opacity:.7;
+      pointer-events:none;
+    }
+
+    .title{
+      position:relative;
+      z-index:2;
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      align-items:center;
+      text-align:center;
+      margin-bottom:16px;
+    }
+    .title h1{
+      margin:0;
+      font-size:22px;
+      letter-spacing:.5px;
+      color:var(--blue);
+      text-shadow: 0 2px 0 rgba(255,255,255,.65);
+    }
+    .title .sub{
+      font-size:13px;
+      color:rgba(42,42,42,.75);
+    }
+
+    /* =========================
+       Egg Area
+       ========================= */
+    .stage{
+      position:relative;
+      z-index:2;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:14px;
+      margin-top:10px;
+    }
+
+    .eggZone{
+      width:220px;
+      height:240px;
+      position:relative;
+      display:grid;
+      place-items:center;
+      user-select:none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .hint{
+      font-size:14px;
+      color:rgba(54,90,168,.95);
+      line-height:1.2;
+    }
+
+    .egg{
+      width:170px;
+      height:210px;
+      border-radius: 95px 95px 78px 78px;
+      position:relative;
+      cursor:pointer;
+      transform: translateZ(0);
+      background:
+        radial-gradient(120px 140px at 35% 30%, rgba(255,255,255,.95), rgba(255,255,255,.55) 45%, rgba(240,240,240,.85) 70%),
+        linear-gradient(180deg, #ffffff 0%, #f3f3f3 55%, #e7e7e7 100%);
+      box-shadow:
+        0 14px 26px var(--shadow),
+        inset 0 8px 18px rgba(255,255,255,.70),
+        inset 0 -10px 20px rgba(0,0,0,.08);
+      outline:none;
+      border: 2px solid rgba(154,127,115,.30);
+    }
+
+    .egg:active{ transform: scale(0.985); }
+
+    /* crack line */
+    .crack{
+      position:absolute;
+      left:50%;
+      top:50%;
+      transform:translate(-50%,-50%);
+      width:118px;
+      height:28px;
+      opacity:.0;
+      background:
+        linear-gradient(90deg,
+          transparent 0%,
+          rgba(154,127,115,.75) 12%,
+          transparent 18%,
+          rgba(154,127,115,.75) 30%,
+          transparent 36%,
+          rgba(154,127,115,.75) 52%,
+          transparent 58%,
+          rgba(154,127,115,.75) 72%,
+          transparent 78%,
+          rgba(154,127,115,.75) 92%,
+          transparent 100%);
+      filter: blur(.2px);
+    }
+
+    /* egg halves for crack animation */
+    .half{
+      position:absolute;
+      left:0;
+      width:100%;
+      height:50%;
+      overflow:hidden;
+      pointer-events:none;
+    }
+    .half.top{ top:0; }
+    .half.bot{ bottom:0; }
+
+    .shellTop, .shellBot{
+      position:absolute;
+      left:0;
+      width:100%;
+      height:210px;
+      border-radius: 95px 95px 78px 78px;
+      background:
+        radial-gradient(120px 140px at 35% 30%, rgba(255,255,255,.95), rgba(255,255,255,.55) 45%, rgba(240,240,240,.85) 70%),
+        linear-gradient(180deg, #ffffff 0%, #f3f3f3 55%, #e7e7e7 100%);
+      border: 2px solid rgba(154,127,115,.30);
+      box-shadow:
+        inset 0 8px 18px rgba(255,255,255,.70),
+        inset 0 -10px 20px rgba(0,0,0,.08);
+    }
+    .shellTop{ top:0; }
+    .shellBot{ bottom:0; }
+
+    /* hide halves until cracked */
+    .egg .half{ opacity:0; }
+
+    /* =========================
+       Reveal elements
+       ========================= */
+    .counterBox{
+      width:min(420px, 92%);
+      margin-top:2px;
+      padding:12px 12px;
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.55);
+      border: 1px solid rgba(154,127,115,.28);
+      box-shadow: 0 10px 18px var(--shadow);
+      display:none;
+      text-align:center;
+      line-height:1.35;
+    }
+    .counterBox .big{
+      font-size:18px;
+      color:rgba(154,127,115, .95);
+      font-weight:700;
+    }
+    .counterBox .small{
+      font-size:13px;
+      color:rgba(42,42,42,.75);
+    }
+
+    .candidateCard{
+      width:min(460px, 92%);
+      margin-top:10px;
+      padding:16px 14px;
+      border-radius:20px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.70), rgba(255,255,255,.48));
+      border: 2px solid rgba(54,90,168,.22);
+      box-shadow: 0 16px 30px var(--shadow);
+      display:none;
+      transform-origin:center;
+    }
+    .candidateCard .head{
+      display:flex;
+      align-items:baseline;
+      justify-content:space-between;
+      gap:10px;
+      margin-bottom:10px;
+    }
+    .candidateCard .head .label{
+      font-size:14px;
+      color:rgba(54,90,168,.95);
+      font-weight:800;
+      letter-spacing:.6px;
+    }
+    .candidateCard .head .tag{
+      font-size:12px;
+      color:rgba(42,42,42,.65);
+      border:1px dashed rgba(154,127,115,.55);
+      padding:4px 8px;
+      border-radius:999px;
+      background: rgba(217,200,167,.22);
+    }
+    .candidateCard .body{
+      font-size:13px;
+      color:rgba(42,42,42,.78);
+      line-height:1.45;
+    }
+    .candidateCard .placeholder{
+      display:grid;
+      grid-template-columns: 88px 1fr;
+      gap:12px;
+      align-items:center;
+      margin-top:10px;
+    }
+    .posterThumb{
+      width:88px; height:110px;
+      border-radius:14px;
+      background:
+        linear-gradient(135deg, rgba(54,90,168,.16), rgba(154,127,115,.14)),
+        repeating-linear-gradient(0deg, rgba(255,255,255,.55) 0 10px, rgba(255,255,255,.38) 10px 20px);
+      border: 2px solid rgba(154,127,115,.28);
+      box-shadow: 0 10px 18px var(--shadow);
+      position:relative;
+      overflow:hidden;
+    }
+    .posterThumb:after{
+      content:"";
+      position:absolute; inset:10px;
+      border-radius:10px;
+      border:1px dashed rgba(54,90,168,.35);
+    }
+    .lines{
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+    }
+    .line{
+      height:10px;
+      border-radius:8px;
+      background: rgba(54,90,168,.12);
+      border: 1px solid rgba(54,90,168,.10);
+    }
+    .line:nth-child(2){ width:84%; background: rgba(154,127,115,.12); border-color: rgba(154,127,115,.10); }
+    .line:nth-child(3){ width:70%; }
+    .line:nth-child(4){ width:92%; background: rgba(217,200,167,.20); border-color: rgba(217,200,167,.14); }
+
+    .pixelBtn{
+      margin-top:12px;
+      display:none;
+      width:min(460px, 92%);
+      padding:14px 12px;
+      border:none;
+      cursor:pointer;
+      background: var(--blue);
+      color: #fff;
+      font-weight:900;
+      letter-spacing:1px;
+      font-size:16px;
+      border-radius:14px;
+      box-shadow: 0 10px 0 rgba(44,62,115,.65), 0 18px 30px var(--shadow2);
+      transform: translateZ(0);
+    }
+    .pixelBtn:active{
+      transform: translateY(6px);
+      box-shadow: 0 4px 0 rgba(44,62,115,.65), 0 10px 18px var(--shadow2);
+    }
+
+    /* =========================
+       Pixel creature (CSS pixel-art)
+       ========================= */
+    .creatureWrap{
+      position:fixed;
+      right:18px;
+      bottom:18px;
+      z-index:50;
+      display:none;
+      cursor:pointer;
+      user-select:none;
+      -webkit-tap-highlight-color: transparent;
+      filter: drop-shadow(0 12px 14px rgba(0,0,0,.18));
+      transform: translateZ(0);
+      animation: floaty 2.4s ease-in-out infinite;
+    }
+    @keyframes floaty{
+      0%,100%{ transform: translateY(0); }
+      50%{ transform: translateY(-6px); }
+    }
+
+    /* A tiny 12x12 pixel creature built from box-shadows */
+    .pixel{
+      width:6px; height:6px;
+      background: transparent;
+      box-shadow:
+        /* outline (brown) */
+        18px 6px 0 0 rgba(154,127,115,.9),
+        24px 6px 0 0 rgba(154,127,115,.9),
+        30px 6px 0 0 rgba(154,127,115,.9),
+
+        12px 12px 0 0 rgba(154,127,115,.9),
+        18px 12px 0 0 rgba(154,127,115,.9),
+        24px 12px 0 0 rgba(154,127,115,.9),
+        30px 12px 0 0 rgba(154,127,115,.9),
+        36px 12px 0 0 rgba(154,127,115,.9),
+
+        12px 18px 0 0 rgba(154,127,115,.9),
+        36px 18px 0 0 rgba(154,127,115,.9),
+
+        12px 24px 0 0 rgba(154,127,115,.9),
+        18px 24px 0 0 rgba(154,127,115,.9),
+        24px 24px 0 0 rgba(154,127,115,.9),
+        30px 24px 0 0 rgba(154,127,115,.9),
+        36px 24px 0 0 rgba(154,127,115,.9),
+
+        18px 30px 0 0 rgba(154,127,115,.9),
+        30px 30px 0 0 rgba(154,127,115,.9),
+
+        /* body (sand) */
+        18px 18px 0 0 rgba(217,200,167,.95),
+        24px 18px 0 0 rgba(217,200,167,.95),
+        30px 18px 0 0 rgba(217,200,167,.95),
+
+        18px 24px 0 0 rgba(217,200,167,.95),
+        24px 24px 0 0 rgba(217,200,167,.95),
+        30px 24px 0 0 rgba(217,200,167,.95),
+
+        /* eyes (blue) */
+        18px 18px 0 0 rgba(54,90,168,.92),
+        30px 18px 0 0 rgba(54,90,168,.92),
+
+        /* highlights */
+        24px 12px 0 0 rgba(255,255,255,.65);
+      border-radius:2px;
+    }
+
+    .creatureLabel{
+      margin-top:6px;
+      text-align:center;
+      font-size:10px;
+      color:rgba(42,42,42,.65);
+      background: rgba(255,255,255,.55);
+      border: 1px solid rgba(154,127,115,.22);
+      padding:4px 6px;
+      border-radius:999px;
+      backdrop-filter: blur(4px);
+    }
+
+    /* =========================
+       Animations for cracking/reveals
+       ========================= */
+    @keyframes wiggle {
+      0%{ transform: rotate(0deg); }
+      20%{ transform: rotate(-4deg); }
+      40%{ transform: rotate(4deg); }
+      60%{ transform: rotate(-3deg); }
+      80%{ transform: rotate(3deg); }
+      100%{ transform: rotate(0deg); }
+    }
+
+    @keyframes crackLine {
+      0%{ opacity:0; transform:translate(-50%,-50%) scaleX(.85); }
+      30%{ opacity:1; }
+      100%{ opacity:1; transform:translate(-50%,-50%) scaleX(1); }
+    }
+
+    @keyframes topLift {
+      0%{ transform: translateY(0) rotate(0deg); }
+      55%{ transform: translateY(-26px) rotate(-7deg); }
+      100%{ transform: translateY(-34px) rotate(-3deg); }
+    }
+
+    @keyframes botDrop {
+      0%{ transform: translateY(0) rotate(0deg); }
+      100%{ transform: translateY(18px) rotate(2deg); }
+    }
+
+    @keyframes popIn {
+      0%{ transform: scale(.86); opacity:0; }
+      100%{ transform: scale(1); opacity:1; }
+    }
+
+    .revealPop{ animation: popIn .35s ease-out forwards; }
+
+    /* small footer */
+    .footerNote{
+      position:relative;
+      z-index:2;
+      margin-top:14px;
+      font-size:11px;
+      color:rgba(42,42,42,.55);
+      text-align:center;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="cardShell">
+
+      <div class="title">
+        <h1>Crack the Egg / 破蛋解鎖</h1>
+        <div class="sub">Tap once. One-time reveal. No downloads. / 點一次，一次性解鎖，不用下載。</div>
+      </div>
+
+      <div class="stage">
+        <div class="eggZone">
+          <!-- “whole egg” is the clickable surface; after crack we swap to halves -->
+          <div class="egg" id="egg" role="button" aria-label="Tap to crack" tabindex="0">
+            <div class="crack" id="crackLine"></div>
+
+            <div class="half top" id="halfTop">
+              <div class="shellTop" id="shellTop"></div>
+            </div>
+            <div class="half bot" id="halfBot">
+              <div class="shellBot" id="shellBot"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hint" id="hint">Tap to crack ✨<br>點擊破蛋 ✨</div>
+
+        <div class="counterBox" id="counterBox">
+          <div class="big" id="counterBig">Loading…</div>
+          <div class="small" id="counterSmall">正在讀取破蛋人數…</div>
+        </div>
+
+        <div class="candidateCard" id="candidateCard">
+          <div class="head">
+            <div class="label">Candidate Card / 參選人卡</div>
+            <div class="tag">Poster-style preview / 海報風格</div>
+          </div>
+          <div class="body">
+            Placeholder content for now. Later you’ll replace this with names, roles, and a poster image if you want.<br>
+            這裡先放佔位內容，之後再換成你們的姓名、職位、海報資訊。
+          </div>
+
+          <div class="placeholder">
+            <div class="posterThumb" aria-hidden="true"></div>
+            <div class="lines" aria-hidden="true">
+              <div class="line" style="width:96%"></div>
+              <div class="line"></div>
+              <div class="line"></div>
+              <div class="line"></div>
+            </div>
+          </div>
+        </div>
+
+        <button class="pixelBtn" id="igBtn" type="button">
+          ENTER IG / 進入 IG
+        </button>
+
+        <div class="footerNote">
+          Tip: Keep the QR link short via GitHub Pages. / 建議用 GitHub Pages，連結更乾淨。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pixel creature (appears after crack). Clicking 3x triggers the easter egg message. -->
+  <div class="creatureWrap" id="creatureWrap" title="(secret)">
+    <div class="pixel" aria-hidden="true"></div>
+    <div class="creatureLabel">???</div>
+  </div>
+
+  <script>
+    /***********************
+     * FINAL, BUG-RESISTANT VERSION
+     * - No downloads
+     * - Tap-to-crack with visible animation
+     * - Reveals UI immediately (never blocked by network)
+     * - Global counter via CountAPI, with timeout + fallback to local count
+     * - One-time reveal
+     * - Hidden pixel creature easter egg (3 taps)
+     ***********************/
+
+    // ======= CONFIG (CHANGE THESE LATER) =======
+    const IG_URL = "https://instagram.com/YOUR_IG_USERNAME"; // <-- change later
+
+    // Global counter ID (change later to something unique)
+    // Keep to letters/numbers/dashes to avoid issues.
+    const COUNT_NAMESPACE = "stuco-egg-global-demo";
+    const COUNT_KEY = "crack";
+
+    // Counter timeout (ms). If blocked/slow, we fallback smoothly.
+    const COUNTER_TIMEOUT = 2500;
+
+    // ======= ELEMENTS =======
+    const egg = document.getElementById("egg");
+    const hint = document.getElementById("hint");
+    const crackLine = document.getElementById("crackLine");
+    const halfTop = document.getElementById("halfTop");
+    const halfBot = document.getElementById("halfBot");
+    const shellTop = document.getElementById("shellTop");
+    const shellBot = document.getElementById("shellBot");
+
+    const counterBox = document.getElementById("counterBox");
+    const counterBig = document.getElementById("counterBig");
+    const counterSmall = document.getElementById("counterSmall");
+
+    const candidateCard = document.getElementById("candidateCard");
+    const igBtn = document.getElementById("igBtn");
+
+    const creatureWrap = document.getElementById("creatureWrap");
+
+    let hasCracked = false;
+
+    // ======= HELPERS =======
+    function safeShow(el, delay=0){
+      setTimeout(() => {
+        el.style.display = "block";
+        el.classList.add("revealPop");
+      }, delay);
+    }
+
+    function fetchWithTimeout(url, timeoutMs){
+      return new Promise((resolve, reject) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error("timeout"));
+        }, timeoutMs);
+
+        fetch(url, { signal: controller.signal, cache: "no-store" })
+          .then(res => {
+            clearTimeout(timer);
+            resolve(res);
+          })
+          .catch(err => {
+            clearTimeout(timer);
+            reject(err);
+          });
+      });
+    }
+
+    function localFallbackCount(){
+      // Fallback when global counter fails (still feels smooth)
+      // Counts per device so the page never looks broken.
+      const k = "egg_local_count_v1";
+      const cur = Number(localStorage.getItem(k) || "0") + 1;
+      localStorage.setItem(k, String(cur));
+      return cur;
+    }
+
+    async function updateCounterText(){
+      // Show loading immediately; then update if global works.
+      counterBig.textContent = "Loading…";
+      counterSmall.textContent = "正在讀取破蛋人數…";
+
+      const url = `https://api.countapi.xyz/hit/${encodeURIComponent(COUNT_NAMESPACE)}/${encodeURIComponent(COUNT_KEY)}`;
+
+      try{
+        const res = await fetchWithTimeout(url, COUNTER_TIMEOUT);
+        const data = await res.json();
+
+        if (data && typeof data.value === "number"){
+          counterBig.textContent = `You are cracker #${data.value}`;
+          counterSmall.textContent = `你是第 ${data.value} 位破蛋者`;
+          return;
+        }
+        throw new Error("bad data");
+      }catch(e){
+        const local = localFallbackCount();
+        counterBig.textContent = `Welcome! (offline counter #${local})`;
+        counterSmall.textContent = `歡迎！（離線計數：第 ${local} 次）`;
+      }
+    }
+
+    function doCrackAnimation(){
+      // Switch to “halves mode” and animate
+      crackLine.style.animation = "crackLine .28s ease-out forwards";
+      egg.style.animation = "wiggle .42s ease-in-out";
+
+      // Show halves (they are inside egg; initially hidden by opacity)
+      halfTop.style.opacity = "1";
+      halfBot.style.opacity = "1";
+
+      // Lift top and drop bottom
+      shellTop.style.animation = "topLift .62s ease-out forwards";
+      shellBot.style.animation = "botDrop .55s ease-out forwards";
+    }
+
+    function revealSequence(){
+      // Reveal in a deterministic timeline (never blocked)
+      safeShow(counterBox, 120);
+      safeShow(candidateCard, 900);
+      setTimeout(() => {
+        igBtn.style.display = "block";
+        igBtn.classList.add("revealPop");
+      }, 1300);
+
+      // Easter egg creature appears after everything feels “done”
+      setTimeout(() => {
+        creatureWrap.style.display = "block";
+      }, 2100);
+    }
+
+    // ======= MAIN CRACK HANDLER =======
+    async function crackOnce(){
+      if (hasCracked) return;
+      hasCracked = true;
+
+      // stop hint
+      hint.style.display = "none";
+
+      doCrackAnimation();
+      revealSequence();
+
+      // Counter updates asynchronously; UI already reveals
+      updateCounterText();
+    }
+
+    // Click + keyboard accessibility
+    egg.addEventListener("click", crackOnce);
+    egg.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") crackOnce();
+    });
+
+    // IG button
+    igBtn.addEventListener("click", () => {
+      window.location.href = IG_URL;
+    });
+
+    // ======= EASTER EGG =======
+    // Click the pixel creature 3 times to reveal a message
+    let creatureClicks = 0;
+    creatureWrap.addEventListener("click", () => {
+      creatureClicks++;
+      if (creatureClicks >= 3){
+        creatureClicks = 0;
+        alert("Easter egg unlocked!\n你解鎖了彩蛋！\n\n(We can replace this with a cooler popup later.)");
+      }
+    });
+  </script>
+</body>
+</html>
